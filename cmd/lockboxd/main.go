@@ -21,8 +21,14 @@ import (
 )
 
 func main() {
+	showVersion := flag.Bool("version", false, "Print Lockbox version and exit")
 	migrateV1 := flag.String("migrate-v1", "", "Zero-knowledge migrate a Node.js v0.1 lockbox.db into LOCKBOX_DB_PATH and exit")
 	flag.Parse()
+
+	if *showVersion {
+		fmt.Printf("lockboxd %s\n", api.Version)
+		return
+	}
 
 	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	cfg := config.Load()

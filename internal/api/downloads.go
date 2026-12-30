@@ -16,10 +16,11 @@ var allowedCLITargets = map[string]struct {
 	OS   string
 	Arch string
 }{
-	"lockbox-linux-amd64":  {OS: "linux", Arch: "amd64"},
-	"lockbox-linux-arm64":  {OS: "linux", Arch: "arm64"},
-	"lockbox-darwin-amd64": {OS: "darwin", Arch: "amd64"},
-	"lockbox-darwin-arm64": {OS: "darwin", Arch: "arm64"},
+	"lockbox-linux-amd64":       {OS: "linux", Arch: "amd64"},
+	"lockbox-linux-arm64":       {OS: "linux", Arch: "arm64"},
+	"lockbox-darwin-amd64":      {OS: "darwin", Arch: "amd64"},
+	"lockbox-darwin-arm64":      {OS: "darwin", Arch: "arm64"},
+	"lockbox-windows-amd64.exe": {OS: "windows", Arch: "amd64"},
 }
 
 type cliArtifact struct {

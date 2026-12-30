@@ -6,6 +6,7 @@ WORKDIR /src
 
 ARG TARGETOS=linux
 ARG TARGETARCH=amd64
+ARG VERSION=2.0.0
 
 COPY go.mod go.sum ./
 RUN go mod download
@@ -14,15 +15,18 @@ COPY cmd ./cmd
 COPY internal ./internal
 
 # Build single static backend binary (CGO_ENABLED=0, pure-Go SQLite)
-RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
-    go build -trimpath -ldflags="-s -w" -o /out/lockboxd ./cmd/lockboxd
+RUN LDFLAGS="-s -w -X github.com/makerstufferupper/lockbox/internal/api.Version=${VERSION}" && \
+    CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
+    go build -trimpath -ldflags="${LDFLAGS}" -o /out/lockboxd ./cmd/lockboxd
 
-# Cross-compile downloadable lockbox CLI binaries for linux & darwin (amd64/arm64)
-RUN mkdir -p /out/cli && \
-    CGO_ENABLED=0 GOOS=linux  GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/cli/lockbox-linux-amd64  ./cmd/lockbox && \
-    CGO_ENABLED=0 GOOS=linux  GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o /out/cli/lockbox-linux-arm64  ./cmd/lockbox && \
-    CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/cli/lockbox-darwin-amd64 ./cmd/lockbox && \
-    CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o /out/cli/lockbox-darwin-arm64 ./cmd/lockbox
+# Cross-compile downloadable lockbox CLI binaries for linux, darwin & windows
+RUN LDFLAGS="-s -w -X github.com/makerstufferupper/lockbox/internal/api.Version=${VERSION}" && \
+    mkdir -p /out/cli && \
+    CGO_ENABLED=0 GOOS=linux   GOARCH=amd64 go build -trimpath -ldflags="${LDFLAGS}" -o /out/cli/lockbox-linux-amd64       ./cmd/lockbox && \
+    CGO_ENABLED=0 GOOS=linux   GOARCH=arm64 go build -trimpath -ldflags="${LDFLAGS}" -o /out/cli/lockbox-linux-arm64       ./cmd/lockbox && \
+    CGO_ENABLED=0 GOOS=darwin  GOARCH=amd64 go build -trimpath -ldflags="${LDFLAGS}" -o /out/cli/lockbox-darwin-amd64      ./cmd/lockbox && \
+    CGO_ENABLED=0 GOOS=darwin  GOARCH=arm64 go build -trimpath -ldflags="${LDFLAGS}" -o /out/cli/lockbox-darwin-arm64      ./cmd/lockbox && \
+    CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="${LDFLAGS}" -o /out/cli/lockbox-windows-amd64.exe ./cmd/lockbox
 
 # Prepare nonroot data & tls certs dirs (uid/gid 65532 matches distroless:nonroot)
 RUN mkdir -p /out/data /out/certs && chown 65532:65532 /out/data /out/certs && chmod 700 /out/data /out/certs

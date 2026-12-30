@@ -24,7 +24,7 @@ import (
 	"github.com/makerstufferupper/lockbox/internal/vault"
 )
 
-const Version = "2.0.0"
+var Version = "2.0.0"
 
 type Server struct {
 	cfg       config.Config

@@ -64,7 +64,7 @@ dispatch:
 	rest := args[i+1:]
 
 	switch cmd {
-	case "version":
+	case "version", "-v", "--version":
 		fmt.Printf("lockbox %s\n", api.Version)
 		return nil
 	case "config":
