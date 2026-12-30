@@ -141,6 +141,35 @@ func TestAdminAPICSRFDownloadsAndMCP(t *testing.T) {
 		t.Fatalf("expected 403 without X-Lockbox-CSRF header, got %d", csrfResp.StatusCode)
 	}
 
+	// 3b. Cookie-authenticated state-changing request from a reverse-proxied non-standard port:
+	// mismatched Origin port must be blocked (403), matching Host:port + Origin must succeed (201).
+	crossPortReq, _ := http.NewRequest(http.MethodPost, baseURL+"/api/agents", strings.NewReader(`{"name":"cross-port"}`))
+	crossPortReq.Host = "192.0.2.10:18480"
+	crossPortReq.Header.Set("Content-Type", "application/json")
+	crossPortReq.Header.Set("X-Lockbox-CSRF", "1")
+	crossPortReq.Header.Set("Origin", "http://192.0.2.10:3000")
+	crossPortReq.AddCookie(cookies[0])
+	crossPortResp, _ := http.DefaultClient.Do(crossPortReq)
+	crossPortResp.Body.Close()
+	if crossPortResp.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 for cross-port Origin, got %d", crossPortResp.StatusCode)
+	}
+
+	samePortReq, _ := http.NewRequest(http.MethodPost, baseURL+"/api/agents", strings.NewReader(`{"name":"webui-proxy-agent"}`))
+	samePortReq.Host = "192.0.2.10:18480"
+	samePortReq.Header.Set("Content-Type", "application/json")
+	samePortReq.Header.Set("X-Lockbox-CSRF", "1")
+	samePortReq.Header.Set("Origin", "http://192.0.2.10:18480")
+	samePortReq.AddCookie(cookies[0])
+	samePortResp, err := http.DefaultClient.Do(samePortReq)
+	if err != nil {
+		t.Fatalf("same-port proxied cookie request failed: %v", err)
+	}
+	samePortResp.Body.Close()
+	if samePortResp.StatusCode != http.StatusCreated {
+		t.Fatalf("expected 201 for matching Host:port and Origin, got %d", samePortResp.StatusCode)
+	}
+
 	// 4. Create agent with Bearer lba_ admin token (CLI path)
 	createAgReq, _ := http.NewRequest(http.MethodPost, baseURL+"/api/agents", strings.NewReader(`{"name":"mcp-agent","canCreateSecrets":true}`))
 	createAgReq.Header.Set("Content-Type", "application/json")
