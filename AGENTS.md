@@ -62,6 +62,15 @@ Install the Go CLI from the backend first (`curl -fsSL https://<LOCKBOX_HOST>:18
 }
 ```
 
+## Public Repository Privacy & Hygiene Rules
+
+This is a **public open-source repository**. Never include private, personal, or environment-specific details in code, tests, comments, docs, example configs, or git commits:
+
+1. **No personal or local machine info:** Never commit real names, personal email addresses, local OS usernames, or local machine hostnames. Ensure `git config user.email` uses a GitHub noreply address before committing.
+2. **No real LAN IPs or homelab hostnames:** Never commit real private LAN server IPs, internal hostnames, or personal service names. Use `localhost`, `127.0.0.1`, `example.com`, `lockbox.local`, or RFC 5737 documentation IPs (`192.0.2.x`, `198.51.100.x`, `203.0.113.x`) in examples, `.env.example`, and test fixtures.
+3. **No secrets or runtime artifacts:** Never commit `.env`, `*.db`, `*.pem`, `*.key`, `lockbox-ca.*`, real `lbx_*`/`lba_*` tokens, or live deployment credentials.
+4. **Pre-commit check:** Before pushing, inspect `git diff --cached` and `git log -1 --format='%an <%ae>'` to verify no private details or local metadata are included.
+
 ## Security Invariants (Never Violate)
 
 1. **Model-blind guarantee:** No `/mcp` tool or proxy response may return raw API keys, passwords, or TOTP seeds. Always force `Accept-Encoding: identity` on brokered upstream requests and scrub response bytes (`security.ScrubBytes`).
