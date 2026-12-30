@@ -1,0 +1,88 @@
+services:
+  # Core Go backend (API, MCP /mcp, CLI downloads /downloads, and HTTP/HTTPS Proxy :8443)
+  lockbox:
+    build: .
+    image: ghcr.io/makerstufferupper/lockbox:latest
+    container_name: lockbox
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    ports:
+      - "${LOCKBOX_PORT:-18470}:8080"       # API, MCP (/mcp), and CLI binary downloads (/downloads/)
+      - "${LOCKBOX_PROXY_PORT:-18473}:8443" # Credential-injecting HTTP/HTTPS Proxy
+    environment:
+      LOCKBOX_HOST: "0.0.0.0"
+      LOCKBOX_PORT: "8080"
+      LOCKBOX_PROXY_HOST: "0.0.0.0"
+      LOCKBOX_PROXY_PORT: "8443"
+      LOCKBOX_DATA_DIR: "/data"
+      LOCKBOX_CERTS_DIR: "/certs"
+      LOCKBOX_TLS_MODE: "${LOCKBOX_TLS_MODE:-auto}" # auto (default HTTPS) | custom | off
+      LOCKBOX_TLS_HOSTS: "${LOCKBOX_TLS_HOSTS:-}"
+      LOCKBOX_TRUST_PROXY: "${LOCKBOX_TRUST_PROXY:-false}"
+      LOCKBOX_CORS_ORIGINS: "${LOCKBOX_CORS_ORIGINS:-}"
+      LOCKBOX_AUTO_LOCK_MINUTES: "${LOCKBOX_AUTO_LOCK_MINUTES:-0}"
+      LOCKBOX_PUBLIC_URL: "${LOCKBOX_PUBLIC_URL:-https://localhost:18470}"
+      LOCKBOX_PROXY_PUBLIC_URL: "${LOCKBOX_PROXY_PUBLIC_URL:-http://localhost:18473}"
+      # Optional: point to the isolated browser sidecar (enabled via --profile browser)
+      LOCKBOX_CDP_URL: "${LOCKBOX_CDP_URL:-}"
+      LOCKBOX_BROWSER_RESTRICT_TO_GRANTS: "${LOCKBOX_BROWSER_RESTRICT_TO_GRANTS:-true}"
+      LOCKBOX_BROWSER_ALLOW_SCREENSHOTS: "${LOCKBOX_BROWSER_ALLOW_SCREENSHOTS:-true}"
+      # Optional: set to require a bootstrap token on first-run /api/vault/init
+      LOCKBOX_INIT_TOKEN: "${LOCKBOX_INIT_TOKEN:-}"
+      # Optional: auto-unlock on container start (omit for manual unlock via CLI/Web UI)
+      # LOCKBOX_MASTER_PASSPHRASE: "${LOCKBOX_MASTER_PASSPHRASE}"
+    volumes:
+      - lockbox_v2_data:/data
+      - lockbox_tls_certs:/certs
+    tmpfs:
+      - /tmp:noexec,nosuid,size=64m
+
+  # Optional isolated Chromium CDP sidecar for vault_browser_* tools
+  # Enable with: LOCKBOX_CDP_URL=http://browser:9222 docker compose --profile browser up -d
+  browser:
+    image: chromedp/headless-shell:stable
+    container_name: lockbox-browser
+    profiles: ["browser"]
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    shm_size: "1gb"
+    # Not published to host ports — reachable only by lockbox over the internal Docker network!
+    expose:
+      - "9222"
+
+  # Optional lightweight standalone Admin Web UI (nginx-unprivileged SPA + /api reverse proxy)
+  # Enable with: docker compose --profile webui up -d
+  webui:
+    build: ./web
+    image: ghcr.io/makerstufferupper/lockbox-webui:latest
+    container_name: lockbox-webui
+    profiles: ["webui"]
+    restart: unless-stopped
+    user: "65532:65532"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    ports:
+      - "${LOCKBOX_WEBUI_PORT:-18480}:8080"
+    environment:
+      LOCKBOX_BACKEND_URL: "${LOCKBOX_WEBUI_BACKEND_URL:-https://lockbox:8080}"
+      LOCKBOX_WEBUI_TLS: "${LOCKBOX_WEBUI_TLS:-true}"
+    volumes:
+      - lockbox_tls_certs:/certs:ro
+    tmpfs:
+      - /tmp:size=16m,uid=65532,gid=65532
+      - /var/cache/nginx:size=16m,uid=65532,gid=65532
+      - /etc/nginx/conf.d:size=4m,uid=65532,gid=65532
+    depends_on:
+      - lockbox
+
+volumes:
+  lockbox_v2_data:
+  lockbox_tls_certs:
