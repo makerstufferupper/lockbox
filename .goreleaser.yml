@@ -1,0 +1,206 @@
+version: 2
+
+project_name: lockbox
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: lockbox
+    main: ./cmd/lockbox
+    binary: lockbox
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X github.com/makerstufferupper/lockbox/internal/api.Version={{ .Version }}
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+
+  - id: lockboxd
+    main: ./cmd/lockboxd
+    binary: lockboxd
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X github.com/makerstufferupper/lockbox/internal/api.Version={{ .Version }}
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+
+archives:
+  - id: default
+    ids:
+      - lockbox
+      - lockboxd
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: "SHA256SUMS"
+  algorithm: sha256
+
+nfpms:
+  - id: linux-packages
+    package_name: lockbox
+    ids:
+      - lockbox
+      - lockboxd
+    vendor: makerstufferupper
+    homepage: https://github.com/makerstufferupper/lockbox
+    maintainer: makerstufferupper <2515229+nbalagopal@users.noreply.github.com>
+    description: Self-hosted, model-blind unified secret manager for AI agents
+    license: MIT
+    formats:
+      - deb
+      - rpm
+    bindir: /usr/bin
+
+homebrew_casks:
+  - name: lockbox
+    ids:
+      - default
+    binaries:
+      - lockbox
+      - lockboxd
+    homepage: https://github.com/makerstufferupper/lockbox
+    description: Self-hosted, model-blind unified secret manager for AI agents
+    license: MIT
+    repository:
+      owner: makerstufferupper
+      name: homebrew-tap
+      branch: main
+      token: '{{ envOrDefault "TAP_GITHUB_TOKEN" "" }}'
+    directory: Casks
+    commit_author:
+      name: lockbox-release-bot
+      email: 2515229+nbalagopal@users.noreply.github.com
+    skip_upload: '{{ if isEnvSet "TAP_GITHUB_TOKEN" }}auto{{ else }}true{{ end }}'
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/lockbox"]
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/lockboxd"]
+          end
+
+scoops:
+  - name: lockbox
+    ids:
+      - default
+    homepage: https://github.com/makerstufferupper/lockbox
+    description: Self-hosted, model-blind unified secret manager for AI agents
+    license: MIT
+    repository:
+      owner: makerstufferupper
+      name: scoop-bucket
+      branch: main
+      token: '{{ envOrDefault "TAP_GITHUB_TOKEN" "" }}'
+    directory: bucket
+    commit_author:
+      name: lockbox-release-bot
+      email: 2515229+nbalagopal@users.noreply.github.com
+    skip_upload: '{{ if isEnvSet "TAP_GITHUB_TOKEN" }}auto{{ else }}true{{ end }}'
+
+winget:
+  - name: lockbox
+    ids:
+      - default
+    publisher: makerstufferupper
+    package_identifier: makerstufferupper.Lockbox
+    short_description: Self-hosted, model-blind unified secret manager for AI agents
+    homepage: https://github.com/makerstufferupper/lockbox
+    publisher_url: https://github.com/makerstufferupper
+    publisher_support_url: https://github.com/makerstufferupper/lockbox/issues
+    license: MIT
+    license_url: https://github.com/makerstufferupper/lockbox/blob/main/LICENSE
+    copyright: Copyright (c) 2026 makerstufferupper
+    tags:
+      - secrets
+      - vault
+      - mcp
+      - ai
+      - security
+      - cli
+    repository:
+      owner: '{{ envOrDefault "WINGET_FORK_OWNER" "makerstufferupper" }}'
+      name: winget-pkgs
+      branch: "lockbox-{{ .Version }}"
+      token: '{{ envOrDefault "WINGET_GITHUB_TOKEN" "" }}'
+      pull_request:
+        enabled: true
+        draft: false
+        base:
+          owner: microsoft
+          name: winget-pkgs
+          branch: master
+    commit_author:
+      name: lockbox-release-bot
+      email: 2515229+nbalagopal@users.noreply.github.com
+    skip_upload: '{{ if and (isEnvSet "WINGET_GITHUB_TOKEN") (isEnvSet "WINGET_FORK_OWNER") }}auto{{ else }}true{{ end }}'
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+
+release:
+  github:
+    owner: makerstufferupper
+    name: lockbox
+  name_template: "Lockbox {{ .Tag }}"
+  header: |
+    ### Install
+
+    **macOS / Linux (Homebrew):**
+    ```bash
+    brew install makerstufferupper/tap/lockbox
+    ```
+
+    **Windows (Scoop / PowerShell / WinGet):**
+    ```powershell
+    # Scoop
+    scoop bucket add makerstufferupper https://github.com/makerstufferupper/scoop-bucket
+    scoop install lockbox
+
+    # PowerShell (no package manager required)
+    irm https://raw.githubusercontent.com/makerstufferupper/lockbox/main/scripts/install.ps1 | iex
+
+    # WinGet
+    winget install makerstufferupper.Lockbox
+    ```
+
+    **Docker (multi-arch `linux/amd64`, `linux/arm64`):**
+    ```bash
+    docker pull ghcr.io/makerstufferupper/lockbox:{{ .Version }}
+    docker pull ghcr.io/makerstufferupper/lockbox-webui:{{ .Version }}
+    ```
+  footer: |
+    ### Verify Checksums
+    ```bash
+    sha256sum --ignore-missing -c SHA256SUMS
+    ```

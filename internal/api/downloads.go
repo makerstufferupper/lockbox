@@ -79,9 +79,10 @@ func (s *Server) handleDownloads(w http.ResponseWriter, r *http.Request) {
 	case "", "manifest.json":
 		artifacts := s.listCLIArtifacts()
 		writeJSON(w, http.StatusOK, map[string]any{
-			"installCommand": fmt.Sprintf("curl -fsSL %s/downloads/install.sh | sh", s.cfg.PublicURL),
-			"checksumsUrl":   fmt.Sprintf("%s/downloads/SHA256SUMS", s.cfg.PublicURL),
-			"binaries":       artifacts,
+			"installCommand":        fmt.Sprintf("curl -fsSL %s/downloads/install.sh | sh", s.cfg.PublicURL),
+			"installCommandWindows": fmt.Sprintf("irm %s/downloads/install.ps1 | iex", s.cfg.PublicURL),
+			"checksumsUrl":          fmt.Sprintf("%s/downloads/SHA256SUMS", s.cfg.PublicURL),
+			"binaries":              artifacts,
 		})
 		return
 
@@ -100,6 +101,12 @@ func (s *Server) handleDownloads(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		_, _ = io.WriteString(w, renderInstallScript(s.cfg.PublicURL))
+		return
+
+	case "install.ps1":
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = io.WriteString(w, renderPowerShellInstallScript(s.cfg.PublicURL))
 		return
 	}
 
@@ -199,5 +206,54 @@ fi
 mv "${TMPDIR}/lockbox" "${INSTALL_DIR}/lockbox"
 echo "Installed lockbox CLI to ${INSTALL_DIR}/lockbox"
 echo "Run: lockbox config set --url ${BASE_URL}"
+`, publicURL)
+}
+
+func renderPowerShellInstallScript(publicURL string) string {
+	return fmt.Sprintf(`$ErrorActionPreference = "Stop"
+
+$BaseUrl = if ($env:LOCKBOX_URL) { $env:LOCKBOX_URL.TrimEnd("/") } else { "%s" }
+$Bin = "lockbox-windows-amd64.exe"
+$TmpDir = Join-Path ([System.IO.Path]::GetTempPath()) ("lockbox-install-" + [System.Guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Force -Path $TmpDir | Out-Null
+
+try {
+    $BinPath = Join-Path $TmpDir "lockbox.exe"
+    $SumsPath = Join-Path $TmpDir "SHA256SUMS"
+
+    Write-Host "Downloading $Bin from $BaseUrl/downloads/$Bin..."
+    Invoke-WebRequest -UseBasicParsing -Uri "$BaseUrl/downloads/$Bin" -OutFile $BinPath
+    Invoke-WebRequest -UseBasicParsing -Uri "$BaseUrl/downloads/SHA256SUMS" -OutFile $SumsPath
+
+    $ExpectedLine = Get-Content $SumsPath | Where-Object { $_ -match ("\s+" + [regex]::Escape($Bin) + "$") } | Select-Object -First 1
+    if ($ExpectedLine) {
+        $Expected = ($ExpectedLine -split "\s+")[0].ToLowerInvariant()
+        $Actual = (Get-FileHash -Algorithm SHA256 -Path $BinPath).Hash.ToLowerInvariant()
+        if ($Actual -ne $Expected) {
+            throw "Checksum mismatch! Expected $Expected, got $Actual"
+        }
+        Write-Host "Checksum verified ($Actual)."
+    }
+
+    $InstallDir = if ($env:LOCKBOX_INSTALL_DIR) { $env:LOCKBOX_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA "Programs\lockbox" }
+    New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
+    $DestPath = Join-Path $InstallDir "lockbox.exe"
+    Move-Item -Force -Path $BinPath -Destination $DestPath
+
+    $UserPath = [Environment]::GetEnvironmentVariable("Path", "User")
+    if (-not $UserPath) { $UserPath = "" }
+    $PathEntries = $UserPath -split ";" | Where-Object { $_ -ne "" }
+    if ($PathEntries -notcontains $InstallDir) {
+        $NewPath = if ($UserPath) { "$UserPath;$InstallDir" } else { $InstallDir }
+        [Environment]::SetEnvironmentVariable("Path", $NewPath, "User")
+        $env:Path = "$env:Path;$InstallDir"
+        Write-Host "Added $InstallDir to your User PATH."
+    }
+
+    Write-Host "Installed lockbox CLI to $DestPath"
+    Write-Host "Run: lockbox config set --url $BaseUrl"
+} finally {
+    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $TmpDir
+}
 `, publicURL)
 }

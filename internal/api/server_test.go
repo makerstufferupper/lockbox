@@ -92,6 +92,13 @@ func TestAdminAPICSRFDownloadsAndMCP(t *testing.T) {
 		t.Fatalf("install.sh unexpected: %d", respScript.StatusCode)
 	}
 
+	respPS1, _ := http.Get(baseURL + "/downloads/install.ps1")
+	ps1Body, _ := io.ReadAll(respPS1.Body)
+	respPS1.Body.Close()
+	if respPS1.StatusCode != 200 || !strings.Contains(string(ps1Body), "lockbox-windows-amd64.exe") {
+		t.Fatalf("install.ps1 unexpected: %d", respPS1.StatusCode)
+	}
+
 	respBin, _ := http.Get(baseURL + "/downloads/lockbox-linux-amd64")
 	binBody, _ := io.ReadAll(respBin.Body)
 	respBin.Body.Close()

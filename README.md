@@ -4,8 +4,6 @@
 
 Lockbox keeps API keys, passwords, and TOTP 2FA seeds completely out of LLM prompts, tool outputs, and agent configs. Credentials are encrypted at rest with **Argon2id + AES-256-GCM** envelope encryption and injected only at the network or browser boundary after strict origin/method/path verification.
 
-> Archival note: The legacy Node.js/TypeScript v0.1 implementation is tagged as `v0.1-node`.
-
 ---
 
 ## Architecture
@@ -16,10 +14,10 @@ Lockbox v2 is split into four clean, decoupled components:
    - Admin REST API (`/api/*`)
    - Model-blind Streamable HTTP MCP server (`/mcp`)
    - Credential-injecting HTTP & TLS MITM Proxy (`18473` → `8443`)
-   - Built-in CLI binary download server (`/downloads/`, `/downloads/install.sh`, `/downloads/SHA256SUMS`)
+   - Built-in CLI binary download server (`/downloads/`, `/downloads/install.sh`, `/downloads/install.ps1`, `/downloads/SHA256SUMS`)
    - Pure-Go SQLite (`CGO_ENABLED=0`), native ECDSA P-256 Root CA (sealed inside the vault!), **HTTPS enabled by default** (`LOCKBOX_TLS_MODE=auto`)
 2. **`lockbox` (Single Static Go CLI Binary):**
-   - Served directly from your running `lockboxd` backend for `linux/amd64`, `linux/arm64`, `darwin/amd64`, `darwin/arm64`
+   - Available via Homebrew, Scoop, WinGet, `.deb`/`.rpm`, GitHub Releases, or served directly from your running `lockboxd` backend for Linux, macOS, and Windows (`amd64`/`arm64`)
    - Full admin management (`init`, `unlock`, `lock`, `secrets`, `agents`, `grants`, `audit`, `ca`)
    - Agent runtime & native stdio MCP bridge (`cap`, `http`, `mcp-stdio`, `proxy-env`)
 3. **Optional Isolated Chromium CDP Sidecar (`--profile browser`):**
@@ -65,14 +63,39 @@ LOCKBOX_CDP_URL=http://browser:9222 docker compose --profile browser up -d --bui
 LOCKBOX_CDP_URL=http://browser:9222 docker compose --profile browser --profile webui up -d --build
 ```
 
-### 2. Install the CLI Directly from Your Backend
+### 2. Install the CLI (`lockbox`) & Optional Bare-Metal Server (`lockboxd`)
 
+**macOS & Linux (Homebrew):**
 ```bash
-# Trust Lockbox's Root CA (or use curl -k on first fetch before trusting CA)
-curl -fsSL https://<lockbox-host>:18470/downloads/install.sh | sh
+brew install makerstufferupper/tap/lockbox
 ```
 
-The script auto-detects `linux`/`darwin` and `amd64`/`arm64`, verifies `SHA256SUMS`, and installs `lockbox`.
+**Windows (Scoop, WinGet, or PowerShell):**
+```powershell
+# Scoop
+scoop bucket add makerstufferupper https://github.com/makerstufferupper/scoop-bucket
+scoop install lockbox
+
+# WinGet
+winget install makerstufferupper.Lockbox
+
+# PowerShell one-liner (verifies SHA256SUMS and updates User PATH)
+irm https://raw.githubusercontent.com/makerstufferupper/lockbox/main/scripts/install.ps1 | iex
+```
+
+**Linux (`.deb` / `.rpm`):**
+Download the `.deb` or `.rpm` package for `amd64` or `arm64` from [GitHub Releases](https://github.com/makerstufferupper/lockbox/releases/latest) and install with `sudo apt install ./lockbox_*.deb` or `sudo rpm -i lockbox_*.rpm`.
+
+**Directly from your running Lockbox server:**
+```bash
+# macOS / Linux
+curl -fsSL https://<lockbox-host>:18470/downloads/install.sh | sh
+
+# Windows (PowerShell)
+irm https://<lockbox-host>:18470/downloads/install.ps1 | iex
+```
+
+Both scripts auto-detect OS/architecture, verify `SHA256SUMS`, and install `lockbox`.
 
 ### 3. Initialize, Create a Secret, and Mint an Agent Token
 
