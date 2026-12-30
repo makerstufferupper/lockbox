@@ -497,23 +497,23 @@ describe("AgentsTab, AuditTab, SetupTab, and App URL/Theme integration", () => {
 
     render(<App />);
     await screen.findByText("Vault Unlocked");
-    expect(window.location.pathname).toBe("/secrets");
+    await waitFor(() => expect(window.location.pathname).toBe("/secrets"));
     expect(document.documentElement.classList.contains("dark")).toBe(false);
 
     // System switches to dark -> follows automatically
     mq.setSystemDark(true);
-    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    await waitFor(() => expect(document.documentElement.classList.contains("dark")).toBe(true));
 
     // Explicit Light overrides system
     fireEvent.click(screen.getByRole("button", { name: "Light theme" }));
-    expect(document.documentElement.classList.contains("dark")).toBe(false);
+    await waitFor(() => expect(document.documentElement.classList.contains("dark")).toBe(false));
     expect(localStorage.getItem("lockbox-theme")).toBe("light");
 
     // Navigate tabs -> URL updates
     fireEvent.click(screen.getByRole("link", { name: /Agents & Grants/ }));
-    expect(window.location.pathname).toBe("/agents");
+    await waitFor(() => expect(window.location.pathname).toBe("/agents"));
 
     fireEvent.click(screen.getByRole("link", { name: /Agent Setup & CA/ }));
-    expect(window.location.pathname).toBe("/setup");
+    await waitFor(() => expect(window.location.pathname).toBe("/setup"));
   });
 });
